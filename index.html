@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; base-uri 'none';" />
+  <meta name="theme-color" content="#0f1115" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GateWatch" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>GateWatch / Sportello — Offline Approval Gate PWA</title>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="GateWatch icon" />
+        <div>
+          <h1>GateWatch / Sportello</h1>
+          <p class="sub">Offline-first Approval Gate (n8n &amp; AI Agents) &amp; Memoria v4 Out-of-Band Signer</p>
+        </div>
+      </div>
+      <div class="badges">
+        <span class="badge ok">Offline-First</span>
+        <span class="badge accent" id="badge-alg">Key: initializing...</span>
+        <span class="badge" id="badge-np">n_p: 0</span>
+        <span class="badge" id="badge-sw">SW: checking</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="gate" role="tab" aria-selected="true">1. Gate Card</button>
+      <button class="tab-btn" data-tab="verify" role="tab" aria-selected="false">2. Verify Receipt</button>
+      <button class="tab-btn" data-tab="sportello" role="tab" aria-selected="false">3. Sportello &amp; Witness</button>
+    </nav>
+
+    <!-- TAB 1: APPROVAL GATE CARD -->
+    <section id="tab-gate" class="panel-section active">
+      <div class="card">
+        <h2>Incoming Gate Request</h2>
+        <div class="demo-bar">
+          <button class="btn small" id="btn-demo-n8n">Demo 1: n8n Wait/Webhook (HIGH)</button>
+          <button class="btn small" id="btn-demo-memv4">Demo 2: Memoria v4 Mandate</button>
+          <button class="btn small" id="btn-demo-safe">Demo 3: Read-Only Audit (LOW)</button>
+          <button class="btn small" id="btn-toggle-import">Paste Custom JSON</button>
+        </div>
+
+        <div id="import-box" class="hidden">
+          <textarea id="import-json" placeholder='Paste a GateWatch request JSON or raw n8n workflow JSON...'></textarea>
+          <div class="demo-bar mt-8">
+            <button class="btn primary small" id="btn-load-import">Load Request</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="kv">
+            <div class="label">Request ID &amp; Source</div>
+            <div class="val" id="req-id-src">—</div>
+          </div>
+          <div class="kv">
+            <div class="label">TTL Countdown</div>
+            <div class="val ttl-box" id="req-ttl">—</div>
+          </div>
+        </div>
+
+        <div id="risk-box" class="risk-box LOW">
+          <div class="risk-header">
+            <strong id="risk-title">Rule-of-Two: LOW</strong>
+            <span class="badge" id="risk-count">0/3 properties</span>
+          </div>
+          <p class="muted" id="risk-summary" class="muted mt-6-0">—</p>
+          <div class="chips" id="risk-chips"></div>
+          <p class="muted" id="risk-signals" class="muted signals-line"></p>
+        </div>
+
+        <h3>Memoria v4 Canonical Binding (seq, prec, n_p, action_canonical_hash, ttl_expires_at)</h3>
+        <div class="grid-2">
+          <div class="kv">
+            <div class="label">Chain Position (seq / next n_p)</div>
+            <div class="val" id="bind-pos">—</div>
+          </div>
+          <div class="kv">
+            <div class="label">Previous Head (prec)</div>
+            <div class="val" id="bind-prec">—</div>
+          </div>
+          <div class="kv">
+            <div class="label">Action Canonical SHA-256</div>
+            <div class="val" id="bind-action-hash">—</div>
+          </div>
+          <div class="kv">
+            <div class="label">TTL Expires (Unix / UTC)</div>
+            <div class="val" id="bind-ttl">—</div>
+          </div>
+        </div>
+
+        <h3>Action Payload (Canonicalizable JSON)</h3>
+        <pre id="req-payload">—</pre>
+
+        <div id="diff-section" class="hidden">
+          <h3>Proposed State Diff</h3>
+          <div id="req-diff"></div>
+        </div>
+
+        <div id="confirm-gate" class="confirm-gate hidden">
+          <input type="checkbox" id="chk-confirm-high" />
+          <label for="chk-confirm-high">
+            <strong>Rule-of-Two Explicit Confirmation:</strong> I inspected the untrusted input and external side-effect parameters above and intentionally authorize this exact canonical hash.
+          </label>
+        </div>
+
+        <div class="mode-row">
+          <label for="sign-mode">Signing Mode:</label>
+          <select id="sign-mode">
+            <option value="webcrypto">WebCrypto Device Key (Offline)</option>
+            <option value="webauthn">WebAuthn / Passkey (Biometric / Platform)</option>
+          </select>
+          <span id="sign-mode-note" class="muted"></span>
+        </div>
+
+        <div class="action-bar">
+          <button class="btn approve" id="btn-approve">Approve &amp; Sign Receipt</button>
+          <button class="btn reject" id="btn-reject">Reject &amp; Sign Receipt</button>
+        </div>
+        <div id="gate-status" class="status-msg hidden"></div>
+      </div>
+
+      <div id="receipt-card" class="card hidden">
+        <h2>Signed Receipt (Offline Verifiable)</h2>
+        <div class="demo-bar">
+          <button class="btn primary small" id="btn-copy-receipt">Copy JSON</button>
+          <button class="btn small" id="btn-download-receipt">Download .json</button>
+          <button class="btn small" id="btn-send-verify">Open in Verifier Tab</button>
+        </div>
+        <pre id="receipt-output"></pre>
+      </div>
+    </section>
+
+    <!-- TAB 2: OFFLINE RECEIPT VERIFIER -->
+    <section id="tab-verify" class="panel-section">
+      <div class="card">
+        <h2>Offline Receipt Verifier</h2>
+        <p class="muted">Verifies canonical JSON encoding, SHA-256 statement binding, public key fingerprint, WebCrypto (Ed25519 / ECDSA P-256) or WebAuthn assertion signature, and TTL — 100% locally with zero network calls.</p>
+        <h3>Receipt JSON</h3>
+        <textarea id="verify-receipt-input" placeholder='Paste a GateWatch receipt JSON...'></textarea>
+        <h3>Optional: Original Action Payload JSON (to verify action_canonical_hash)</h3>
+        <textarea id="verify-action-input" placeholder='Optional: paste the exact action object to cross-check action_canonical_hash...' class="ta-short"></textarea>
+        <div class="mode-row">
+          <label><input type="checkbox" id="chk-ignore-ttl" /> Audit historical receipt (report signature validity even if TTL expired)</label>
+        </div>
+        <div class="action-bar">
+          <button class="btn primary" id="btn-run-verify">Verify Receipt Offline</button>
+        </div>
+        <div id="verify-result" class="status-msg hidden"></div>
+        <ul id="verify-checks" class="check-list"></ul>
+      </div>
+    </section>
+
+    <!-- TAB 3: SPORTELLO KEYS & ANTI-ROLLBACK WITNESS -->
+    <section id="tab-sportello" class="panel-section">
+      <div class="card">
+        <h2>Sportello Device Key (Out-of-Band Signer)</h2>
+        <p class="muted">Private keys are generated locally via Web Crypto (<code>extractable: false</code>) and stored in this browser's IndexedDB — never sent to the agent box or any server.</p>
+        <div class="grid-2">
+          <div class="kv">
+            <div class="label">Active Algorithm</div>
+            <div class="val" id="key-alg">—</div>
+          </div>
+          <div class="kv">
+            <div class="label">Public Key Fingerprint (SHA-256)</div>
+            <div class="val" id="key-fp">—</div>
+          </div>
+        </div>
+        <h3>Public Key (SPKI base64url — for offline allowed_signers)</h3>
+        <pre id="key-spki">—</pre>
+        <div class="demo-bar mt-10">
+          <button class="btn small" id="btn-copy-pubkey">Copy Public Key SPKI</button>
+          <button class="btn small" id="btn-use-ecdsa">Generate ECDSA P-256 Key</button>
+          <button class="btn small" id="btn-use-ed25519">Generate Ed25519 Key</button>
+          <button class="btn primary small" id="btn-reg-passkey">Register WebAuthn Passkey</button>
+        </div>
+        <div id="passkey-status" class="status-msg hidden"></div>
+      </div>
+
+      <div class="card">
+        <h2>Anti-Rollback Local Witness (Memoria v4)</h2>
+        <p class="muted">Tracks the highest monotonic owner counter (<code>n_p</code>) and chain position (<code>seq</code>) signed by this device.</p>
+        <pre id="witness-log">No receipts signed yet on this device.</pre>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
