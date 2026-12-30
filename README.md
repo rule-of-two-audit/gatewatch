@@ -16,6 +16,8 @@ What this v0.1 prototype **does**:
 - Verifies signed receipts offline against the canonical statement, public key, domain separator, and TTL expiry.
 - Tracks a local **anti-rollback witness** (`n_p` petition counter and `seq` / hash-chain continuity) in `localStorage` to flag replay or rollback attempts.
 
+This prototype verifies signatures, not whether the signer is authorized to approve. Do not use it as an authorization control.
+
 What this v0.1 prototype **does not** do:
 - It does **not** run a backend server or push notifications; requests and signed receipts are exchanged out-of-band (copy/paste or file export/import).
 - The anti-rollback witness lives in the browser's local `localStorage` (per-origin, per-device) unless you export/back it up; clearing site storage resets local witness state.
@@ -86,12 +88,11 @@ The test suite verifies canonical JSON golden vectors, input rejection guards, E
 
 ---
 
-## Related Tools & Fixed-Scope Audit
+## Related Tools
 
 - **Offline benchmark & zero-network JSON sanitizer for `n8n` approval gates (MIT):**
   [github.com/rule-of-two-audit/n8n-approval-gate-bench](https://github.com/rule-of-two-audit/n8n-approval-gate-bench)
-- **Fixed-scope €99 `n8n` Approval-Gate Audit pilot:**
-  [ruleoftwoaudit.gumroad.com/l/n8n-approval-gate-audit](https://ruleoftwoaudit.gumroad.com/l/n8n-approval-gate-audit)
+- Paid audits are not open yet; to hear when they open, watch [Releases on GitHub](https://github.com/rule-of-two-audit/n8n-approval-gate-bench/releases) or follow [@ruleoftwoaudit](https://x.com/ruleoftwoaudit) on X.
 
 ---
 
